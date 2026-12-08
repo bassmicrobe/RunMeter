@@ -134,7 +134,6 @@ function ProviderName({ name }: { name: string }) {
   return (
     <>
       {name.slice(0, at)}
-      <wbr />
       <span className="whitespace-nowrap">{name.slice(at)}</span>
     </>
   );
