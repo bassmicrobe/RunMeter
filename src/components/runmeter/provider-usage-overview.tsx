@@ -127,6 +127,19 @@ function SecondaryUsageWindow({
   );
 }
 
+/** Breaks a long name only before its parenthesised part. */
+function ProviderName({ name }: { name: string }) {
+  const at = name.indexOf("（");
+  if (at < 0) return name;
+  return (
+    <>
+      {name.slice(0, at)}
+      <wbr />
+      <span className="whitespace-nowrap">{name.slice(at)}</span>
+    </>
+  );
+}
+
 export function ProviderUsageOverview({
   providers,
   generatedAt,
@@ -197,25 +210,27 @@ export function ProviderUsageOverview({
               className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-4 px-4 py-4 sm:px-5 xl:grid-cols-[150px_92px_minmax(240px,1fr)_210px_auto] xl:items-center xl:gap-x-5"
             >
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h3 className="truncate text-[15px] font-semibold text-foreground">
-                    {provider.name}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <h3 className="min-w-0 text-[15px] font-semibold leading-snug text-foreground">
+                    <ProviderName name={provider.name} />
                   </h3>
-                  <span
-                    className={cn(
-                      "size-1.5 shrink-0 rounded-full",
-                      provider.status === "connected"
-                        ? "bg-emerald-300"
-                        : provider.status === "degraded"
-                          ? "bg-amber-300"
-                          : "bg-muted-foreground/60",
-                    )}
-                    aria-hidden="true"
-                  />
-                  <span className="text-xs text-muted-foreground">
-                    {isStale && provider.status !== "disconnected"
-                      ? "前回取得"
-                      : statusLabels[provider.status]}
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span
+                      className={cn(
+                        "size-1.5 shrink-0 rounded-full",
+                        provider.status === "connected"
+                          ? "bg-emerald-300"
+                          : provider.status === "degraded"
+                            ? "bg-amber-300"
+                            : "bg-muted-foreground/60",
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span className="text-xs text-muted-foreground">
+                      {isStale && provider.status !== "disconnected"
+                        ? "前回取得"
+                        : statusLabels[provider.status]}
+                    </span>
                   </span>
                 </div>
                 <div className="mt-1.5 text-xs text-muted-foreground">

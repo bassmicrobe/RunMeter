@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 import test from "node:test";
 
 import { createAntigravityAdapter, parseAntigravityUsage } from "../adapters/antigravity.ts";
-import type { CliResult } from "../adapters/cli-runner.ts";
+import { createCliRunner, type CliResult } from "../adapters/cli-runner.ts";
 import { RelayStore } from "../storage.ts";
 
 const ROWS =
@@ -42,4 +45,22 @@ test("a CLI provider reads only after connect, shares one running read and keeps
   const failed = await adapter.refresh();
   assert.equal(failed.status, "degraded");
   assert.equal(failed.windows.length, 2);
+});
+
+test("a CLI that hangs behind a wrapper is stopped at the timeout", { skip: process.platform === "win32" }, async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "runmeter-cli-"));
+  const previousPath = process.env.PATH;
+  t.after(() => {
+    process.env.PATH = previousPath;
+    rmSync(directory, { recursive: true, force: true });
+  });
+  // Like a version manager's shim: the work happens in a child that keeps the pipes.
+  writeFileSync(join(directory, "gsk"), "#!/bin/sh\nsleep 30 &\nwait\n");
+  chmodSync(join(directory, "gsk"), 0o755);
+  process.env.PATH = `${directory}${delimiter}${previousPath}`;
+
+  const started = Date.now();
+  const result = await createCliRunner("gsk")(["me"], { timeoutMs: 300 });
+  assert.equal(result.code, null);
+  assert.ok(Date.now() - started < 5_000);
 });

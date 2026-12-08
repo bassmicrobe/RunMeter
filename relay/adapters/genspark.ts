@@ -1,6 +1,12 @@
 import type { ProviderConnectAction } from "../core/types.ts";
 import type { RelayStore } from "../storage.ts";
-import { createCliRunner, spawnCli, type CliRunnerOptions, type RunCli } from "./cli-runner.ts";
+import {
+  createCliRunner,
+  spawnCli,
+  stopCli,
+  type CliRunnerOptions,
+  type RunCli,
+} from "./cli-runner.ts";
 import { CliUsageAdapter, type CliUsageResult } from "./cli-usage.ts";
 
 export const GENSPARK_CLI_OPTIONS: CliRunnerOptions = {
@@ -75,8 +81,8 @@ function startGensparkLogin(): Promise<GensparkLogin> {
     const child = spawnCli("gsk", ["login", "--no-open"], GENSPARK_CLI_OPTIONS);
     let output = "";
     let settled = false;
-    const lifetime = setTimeout(() => child.kill(), LOGIN_LIFETIME_MS);
-    const urlTimeout = setTimeout(() => child.kill(), LOGIN_URL_TIMEOUT_MS);
+    const lifetime = setTimeout(() => stopCli(child), LOGIN_LIFETIME_MS);
+    const urlTimeout = setTimeout(() => stopCli(child), LOGIN_URL_TIMEOUT_MS);
     lifetime.unref();
     const done = new Promise<void>((exited) => {
       const finish = () => {
@@ -100,7 +106,7 @@ function startGensparkLogin(): Promise<GensparkLogin> {
       if (!url) return;
       settled = true;
       clearTimeout(urlTimeout);
-      resolve({ url, cancel: () => void child.kill(), done });
+      resolve({ url, cancel: () => stopCli(child), done });
     };
     child.stdout?.on("data", read);
     child.stderr?.on("data", read);
