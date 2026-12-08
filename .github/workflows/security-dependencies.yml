@@ -24,6 +24,10 @@ jobs:
       - run: npm run typecheck && npm run relay:typecheck
       - run: npm test && npm run test:public && npm run check:public
       - run: npm run build
+      - name: Start the real Genspark CLI without a sign-in
+        run: |
+          npm install -g --ignore-scripts --no-audit --no-fund @genspark/cli@1.16.3
+          GSK_CONFIG="$RUNNER_TEMP/no-genspark-config.json" node --experimental-transform-types scripts/verify-genspark-cli.mjs
       - run: npm --prefix desktop test && npm --prefix desktop run typecheck
       - run: npm --prefix desktop run build
       - run: npm --prefix desktop run verify:bridge
