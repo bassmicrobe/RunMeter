@@ -4,12 +4,14 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { createAntigravityAdapter } from "./adapters/antigravity.ts";
 import { ClaudeAdapter } from "./adapters/claude.ts";
 import { CodexAdapter } from "./adapters/codex.ts";
 import {
   GeminiAdapter,
   googleOAuthClientConfigFromEnvironment,
 } from "./adapters/gemini.ts";
+import { createGensparkAdapter } from "./adapters/genspark.ts";
 import { createCredentialVault } from "./credential-vault.ts";
 import { defaultClaudeSettingsPath, defaultDataDirectory } from "./core/paths.ts";
 import { ProviderRegistry } from "./core/registry.ts";
@@ -70,6 +72,8 @@ export function createDefaultRelay(options: {
       googleOAuthClientConfigFromEnvironment(),
     ),
   );
+  registry.register(createAntigravityAdapter(store));
+  registry.register(createGensparkAdapter(store));
   const httpServer = new RelayHttpServer({
     registry,
     store,

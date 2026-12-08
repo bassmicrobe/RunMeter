@@ -243,7 +243,7 @@ test("dashboard builder includes only the providers visible in RunMeter", () => 
   const snapshot = buildDashboardSnapshot([], new Date("2026-08-20T12:00:00.000Z"));
   assert.deepEqual(
     snapshot.providers.map((provider) => provider.id),
-    ["codex", "claude"],
+    ["codex", "claude", "antigravity", "genspark"],
   );
   assert.equal(snapshot.providers.every((provider) => provider.status === "disconnected"), true);
 });

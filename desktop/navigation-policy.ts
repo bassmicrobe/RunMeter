@@ -7,6 +7,8 @@ const EXTERNAL_ORIGINS = new Set([
   "https://auth.openai.com",
   "https://claude.ai",
   "https://console.anthropic.com",
+  "https://antigravity.google",
+  "https://www.genspark.ai",
   "https://cybereye-tech.jp",
 ]);
 

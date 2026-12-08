@@ -108,6 +108,7 @@ function validUsageWindow(value: unknown) {
     typeof item.estimated === "boolean" &&
     (item.used === undefined || nonnegative(item.used)) &&
     (item.limit === undefined || nonnegative(item.limit)) &&
+    (item.remaining === undefined || nonnegative(item.remaining)) &&
     optionalString(item.unit)
   );
 }

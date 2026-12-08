@@ -20,6 +20,8 @@ export interface UsageWindow {
   estimated: boolean;
   used?: number;
   limit?: number;
+  /** Amount left, for balances that have no percentage. */
+  remaining?: number;
   unit?: string;
 }
 

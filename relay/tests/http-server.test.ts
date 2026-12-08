@@ -244,7 +244,7 @@ test("dashboard polling does not read a hidden provider's status or credentials"
     headers: { Authorization: `Bearer ${session.token}` },
   });
   assert.equal(response.status, 200);
-  assert.deepEqual(((await response.json()) as DashboardSnapshot).providers.map(({ id }) => id), ["codex", "claude"]);
+  assert.deepEqual(((await response.json()) as DashboardSnapshot).providers.map(({ id }) => id), ["codex", "claude", "antigravity", "genspark"]);
   assert.equal(hiddenStatusReads, 0);
 });
 
@@ -502,7 +502,7 @@ test("HTTP relay enforces pairing, revocation, strict origin, and scoped ingest"
   const dashboard = (await snapshot.json()) as { providers: Array<{ id: string }> };
   assert.deepEqual(
     dashboard.providers.map((provider) => provider.id),
-    ["codex", "claude"],
+    ["codex", "claude", "antigravity", "genspark"],
   );
 
   const projects = await fetch(`${origin}/v1/providers/gemini/projects`, {

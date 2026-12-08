@@ -29,6 +29,8 @@ const connectionGuides = {
   codex: "Codexの公式ログインで接続",
   claude: "Claude Codeと連携",
   gemini: "Google OAuthでGemini APIを接続",
+  antigravity: "Antigravity CLIから取得",
+  genspark: "Genspark CLIから取得",
 } satisfies Record<ProviderId, string>;
 
 function availableWindows(provider: ProviderConnection) {
@@ -181,6 +183,8 @@ export function ProviderUsageOverview({
           const primary = primaryWindow(provider);
           const percent = primary?.usedPercent ?? null;
           const remaining = percent === null ? null : Math.max(0, 100 - percent);
+          // Credit balances have no percentage, so show the amount left.
+          const balance = percent === null ? primary?.remaining : undefined;
           const secondary = availableWindows(provider).filter(
             (window) => window.id !== primary?.id,
           );
@@ -227,21 +231,32 @@ export function ProviderUsageOverview({
               </div>
 
               <div className="text-end xl:text-start">
-                <div className="text-xs text-muted-foreground">使用率</div>
-                <div className="mt-1 text-[30px] font-semibold leading-none tabular-nums tracking-[-0.04em] text-foreground">
-                  {percent === null ? "—" : `${percent.toFixed(0)}%`}
+                <div className="text-xs text-muted-foreground">
+                  {balance === undefined ? "使用率" : "残り"}
+                </div>
+                <div
+                  className={cn(
+                    "mt-1 font-semibold leading-none tabular-nums tracking-[-0.04em] text-foreground",
+                    balance === undefined ? "text-[30px]" : "text-[24px]",
+                  )}
+                >
+                  {balance !== undefined
+                    ? Math.floor(balance).toLocaleString("ja-JP")
+                    : percent === null ? "—" : `${percent.toFixed(0)}%`}
                 </div>
                 <div className="mt-1.5 text-xs text-muted-foreground">
-                  {remaining === null
-                    ? isDisconnected ? "接続後に表示" : "利用率は取得できません"
-                    : `残り ${remaining.toFixed(0)}%`}
+                  {balance !== undefined
+                    ? "クレジット"
+                    : remaining === null
+                      ? isDisconnected ? "接続後に表示" : "利用率は取得できません"
+                      : `残り ${remaining.toFixed(0)}%`}
                 </div>
               </div>
 
               <div className="col-span-2 min-w-0 xl:col-span-1">
                 {percent === null ? (
                   <div className="flex min-h-8 items-center rounded-md border border-dashed border-border px-3 text-xs text-muted-foreground">
-                    利用データはまだありません
+                    {balance === undefined ? "利用データはまだありません" : "割合の表示はありません"}
                   </div>
                 ) : (
                   <div

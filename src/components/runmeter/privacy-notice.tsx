@@ -19,7 +19,7 @@ export function PrivacyNotice() {
             RunMeterのサーバーには利用データを送りません
           </h2>
           <p className="mt-1 text-[13px] leading-5 text-muted-foreground">
-            Codexの認証情報は公式CodexアプリがこのPCで管理します。Claudeはログイン済みのClaude Codeから利用状況を受け取り、ブラウザとのペアリング情報もこの端末内に保存します。
+            Codexの認証情報は公式CodexアプリがこのPCで管理します。Claudeはログイン済みのClaude Codeから利用状況を受け取り、GeminiとGensparkは公式CLIから残量だけを読み取ります。ブラウザとのペアリング情報もこの端末内に保存します。
           </p>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
             認証情報と利用履歴はRunMeter運営サーバー、{SITE_CONFIG.developer.name}

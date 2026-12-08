@@ -1,10 +1,15 @@
-import type { DashboardSnapshot, ProviderId } from "@/lib/runmeter-types";
+import {
+  PROVIDER_IDS,
+  type DashboardSnapshot,
+  type ProviderId,
+} from "@/lib/runmeter-types";
 import {
   DEFAULT_RELAY_ORIGIN,
   clearRelaySession,
   readRelaySession,
   type StoredRelaySession,
 } from "@/lib/relay-storage";
+import { withAllProviders } from "@/lib/disconnected-dashboard";
 import { validateDashboardSnapshot } from "@/lib/validate-dashboard-snapshot";
 
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -276,7 +281,7 @@ function normalizePairResponse(body: unknown): RelayPairResponse {
 
 function normalizeHealth(body: unknown): RelayHealth {
   const record = asRecord(body);
-  const providerIds = new Set<ProviderId>(["codex", "claude", "gemini"]);
+  const providerIds = new Set<ProviderId>(PROVIDER_IDS);
   const providers = Array.isArray(record.providers)
     ? record.providers.filter(
         (provider): provider is ProviderId =>
@@ -384,6 +389,7 @@ function normalizeProviderSnapshot(body: unknown): RelayProviderSnapshot {
         typeof value.estimated === "boolean" &&
         (value.used === undefined || validNonnegative(value.used)) &&
         (value.limit === undefined || validNonnegative(value.limit)) &&
+        (value.remaining === undefined || validNonnegative(value.remaining)) &&
         (value.unit === undefined || typeof value.unit === "string")
       );
     });
@@ -420,7 +426,7 @@ function normalizeProviderSnapshot(body: unknown): RelayProviderSnapshot {
 
   if (
     !providerId ||
-    !["codex", "claude", "gemini"].includes(providerId) ||
+    !(PROVIDER_IDS as readonly string[]).includes(providerId) ||
     typeof item.displayName !== "string" ||
     !status ||
     !["disconnected", "connecting", "connected", "degraded", "error"].includes(status) ||
@@ -504,7 +510,8 @@ function normalizeSnapshot(body: unknown): DashboardSnapshot {
   if (!validated) {
     throw new RelayRequestError("Relayから利用状況を読み取れませんでした", 502);
   }
-  return validated;
+  // An app without the newer services returns fewer providers.
+  return withAllProviders(validated);
 }
 
 export class RunMeterRelayClient {
