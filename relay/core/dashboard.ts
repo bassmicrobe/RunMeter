@@ -7,6 +7,8 @@ import type {
 export const DEFAULT_PROVIDERS = [
   { id: "codex", name: "Codex" },
   { id: "claude", name: "Claude" },
+  { id: "antigravity", name: "Gemini（Antigravity）" },
+  { id: "genspark", name: "Genspark" },
 ] as const;
 
 export const MAX_DASHBOARD_HISTORY_DAYS = 90;
