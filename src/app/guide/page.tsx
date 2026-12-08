@@ -281,7 +281,12 @@ export default function GuidePage() {
             section={section("privacy")}
             lead="AIサービスの認証情報、利用履歴は、RunMeterの運営サーバー・開発元・Vercelへ送信・保存しません。"
           >
-            <div className="overflow-x-auto rounded-lg border border-border">
+            <div
+              className="overflow-x-auto rounded-lg border border-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              role="region"
+              aria-label="OSごとの保存先（横にスクロールできます）"
+              tabIndex={0}
+            >
               <table className="w-full min-w-[32rem] text-left">
                 <caption className="sr-only">OSごとの保存先</caption>
                 <thead className="bg-muted/50 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
