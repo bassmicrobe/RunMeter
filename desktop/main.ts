@@ -10,6 +10,7 @@ import {
   Tray,
   type MessageBoxOptions,
   type MessageBoxReturnValue,
+  type MenuItemConstructorOptions,
   type NativeImage,
 } from "electron";
 import {
@@ -39,6 +40,15 @@ import {
 } from "./navigation-policy.ts";
 import { restoreClaudeSettings, runInstallerStartup } from "./installer.ts";
 import { mergeMacPath, readLoginShellOutput } from "./shell-path.ts";
+import { parsePreferences, type DesktopPreferences } from "./preferences.ts";
+import {
+  menuBarTitle,
+  menuLineText,
+  summarizeUsage,
+  USAGE_PROVIDERS,
+  type MenuBarSource,
+  type ProviderUsageLine,
+} from "./usage-summary.ts";
 
 const APP_USER_MODEL_ID = "com.squirrel.RunMeterDesktop.RunMeter";
 const HIDDEN_FLAG = "--hidden";
@@ -49,12 +59,12 @@ const IS_MAC = process.platform === "darwin";
 const TRAY_AREA = IS_MAC ? "メニューバー" : "通知領域";
 const BRIDGE_NODE_NAME = process.platform === "win32" ? "node.exe" : "node";
 
-type RelayRuntime = ReturnType<typeof createDefaultRelay>;
+const USAGE_POLL_MS = 5 * 60_000;
+// The command line tools answer in the background; read their new values soon
+// after each poll instead of waiting for the next one.
+const USAGE_SETTLE_MS = 30_000;
 
-interface DesktopPreferences {
-  version: 1;
-  openAtLogin: boolean;
-}
+type RelayRuntime = ReturnType<typeof createDefaultRelay>;
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -63,6 +73,7 @@ let quitting = false;
 let startHidden = process.argv.includes(HIDDEN_FLAG);
 let shutdownStarted = false;
 let shutdownComplete = false;
+let usageLines: ProviderUsageLine[] = [];
 
 function errorMessage(error: unknown): string {
   return (error instanceof Error ? error.message : "不明なエラー").slice(
@@ -127,12 +138,7 @@ function readPreferences(): DesktopPreferences | null {
   const path = preferencesPath();
   if (!existsSync(path)) return null;
   try {
-    const raw = readFileSync(path, "utf8");
-    if (raw.length > 16_384) return null;
-    const parsed = JSON.parse(raw) as Partial<DesktopPreferences>;
-    return parsed.version === 1 && typeof parsed.openAtLogin === "boolean"
-      ? { version: 1, openAtLogin: parsed.openAtLogin }
-      : null;
+    return parsePreferences(readFileSync(path, "utf8"));
   } catch {
     return null;
   }
@@ -172,7 +178,13 @@ function applyOpenAtLogin(openAtLogin: boolean): void {
 
 function setOpenAtLogin(openAtLogin: boolean): void {
   applyOpenAtLogin(openAtLogin);
-  writePreferences({ version: 1, openAtLogin });
+  writePreferences({ ...readPreferences(), version: 1, openAtLogin });
+  rebuildTrayMenu();
+}
+
+function setMenuBarSource(menuBarSource: MenuBarSource): void {
+  const preferences = readPreferences() ?? { version: 1, openAtLogin: false };
+  writePreferences({ ...preferences, menuBarSource });
   rebuildTrayMenu();
 }
 
@@ -235,7 +247,7 @@ async function showPairingCode(): Promise<void> {
     title: "RunMeter ペアリングコード",
     message: status.code,
     detail:
-      "RunMeter画面でCodexまたはClaudeの「接続」を押し、この6桁コードを入力してください。コードは5分間・1回だけ有効です。",
+      "RunMeter画面で使うサービスの「接続」を押し、この6桁コードを入力してください。コードは5分間・1回だけ有効です。",
     buttons: ["コードをコピー", "閉じる"],
     defaultId: 0,
     cancelId: 1,
@@ -254,11 +266,61 @@ function showMainWindow(): void {
   mainWindow.focus();
 }
 
+async function refreshUsageLines(): Promise<void> {
+  const runtime = relay;
+  if (!runtime) return;
+  const results = await Promise.allSettled(
+    USAGE_PROVIDERS.map(async ({ id }) => runtime.registry.get(id)?.getStatus()),
+  );
+  // Relay may have stopped while the providers were answering.
+  if (relay !== runtime) return;
+  usageLines = summarizeUsage(
+    results.flatMap((result) =>
+      result.status === "fulfilled" && result.value ? [result.value] : [],
+    ),
+    new Date(),
+  );
+  rebuildTrayMenu();
+}
+
+function startUsagePolling(): void {
+  const poll = () => {
+    void refreshUsageLines();
+    setTimeout(() => void refreshUsageLines(), USAGE_SETTLE_MS).unref();
+  };
+  poll();
+  setInterval(poll, USAGE_POLL_MS).unref();
+}
+
+function menuBarMenu(selected: MenuBarSource): MenuItemConstructorOptions {
+  const choices: { source: MenuBarSource; label: string }[] = [
+    { source: "none", label: "なし" },
+    { source: "lowest", label: "残りが最も少ないもの" },
+    ...USAGE_PROVIDERS.map(({ id, name }) => ({ source: id, label: name })),
+  ];
+  return {
+    label: "メニューバーの表示",
+    submenu: choices.map(({ source, label }) => ({
+      label,
+      type: "radio",
+      checked: source === selected,
+      click: () => setMenuBarSource(source),
+    })),
+  };
+}
+
 function rebuildTrayMenu(): void {
   if (!tray) return;
-  const openAtLogin = readPreferences()?.openAtLogin ?? false;
+  const preferences = readPreferences();
+  const openAtLogin = preferences?.openAtLogin ?? false;
+  const menuBarSource = preferences?.menuBarSource ?? "none";
+  if (IS_MAC) {
+    tray.setTitle(menuBarTitle(usageLines, menuBarSource), { fontType: "monospacedDigit" });
+  }
   tray.setContextMenu(
     Menu.buildFromTemplate([
+      ...usageLines.map((line) => ({ label: menuLineText(line), click: showMainWindow })),
+      ...(usageLines.length > 0 ? [{ type: "separator" as const }] : []),
       {
         label: "RunMeterを開く",
         click: showMainWindow,
@@ -275,6 +337,7 @@ function rebuildTrayMenu(): void {
         click: () => void showPairingCode(),
       },
       { type: "separator" },
+      ...(IS_MAC ? [menuBarMenu(menuBarSource)] : []),
       {
         label: IS_MAC ? "ログイン時に起動" : "Windowsログイン時に起動",
         type: "checkbox",
@@ -547,6 +610,7 @@ async function runDesktop(): Promise<void> {
   configureOpenAtLogin();
   await startRelay();
   createTray();
+  startUsagePolling();
   mainWindow = createMainWindow();
   scheduleFirstRunPairing();
 

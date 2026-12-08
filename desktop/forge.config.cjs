@@ -26,6 +26,8 @@ module.exports = {
       /^\/navigation-policy\.ts$/,
       /^\/installer\.ts$/,
       /^\/shell-path\.ts$/,
+      /^\/usage-summary\.ts$/,
+      /^\/preferences\.ts$/,
       /^\/tests(?:\/|$)/,
       /^\/scripts(?:\/|$)/,
       /^\/licenses(?:\/|$)/,
