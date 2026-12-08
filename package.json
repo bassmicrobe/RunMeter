@@ -22,6 +22,7 @@
     "desktop:make": "npm --prefix desktop run make",
     "desktop:package:mac": "npm --prefix desktop run package:mac",
     "desktop:make:mac": "npm --prefix desktop run make:mac",
+    "desktop:make:mac:signed": "npm --prefix desktop run make:mac:signed",
     "desktop:make:signed": "npm --prefix desktop run make:signed",
     "test": "npm run test:relay",
     "test:relay": "npm --prefix relay test",

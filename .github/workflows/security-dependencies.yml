@@ -50,6 +50,8 @@ jobs:
       - run: npm --prefix desktop ci --no-audit --no-fund
       - run: npm --prefix desktop test && npm --prefix desktop run typecheck
       - run: npm --prefix desktop run build
+      - name: Compile the widget (signed builds only include it)
+        run: node desktop/scripts/build-widget.mjs
       - run: npm --prefix desktop run verify:bridge
       - run: npm --prefix desktop run verify:desktop
       - name: Verify actual Electron version and Node/Chromium TLS

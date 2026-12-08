@@ -49,6 +49,7 @@ import {
   type MenuBarSource,
   type ProviderUsageLine,
 } from "./usage-summary.ts";
+import { readWidgetAppGroup, widgetPayload, writeWidgetData } from "./widget-data.ts";
 
 const APP_USER_MODEL_ID = "com.squirrel.RunMeterDesktop.RunMeter";
 const HIDDEN_FLAG = "--hidden";
@@ -74,6 +75,7 @@ let startHidden = process.argv.includes(HIDDEN_FLAG);
 let shutdownStarted = false;
 let shutdownComplete = false;
 let usageLines: ProviderUsageLine[] = [];
+let widgetAppGroup: string | null = null;
 
 function errorMessage(error: unknown): string {
   return (error instanceof Error ? error.message : "不明なエラー").slice(
@@ -281,6 +283,16 @@ async function refreshUsageLines(): Promise<void> {
     new Date(),
   );
   rebuildTrayMenu();
+  updateWidget();
+}
+
+function updateWidget(): void {
+  if (!widgetAppGroup) return;
+  try {
+    writeWidgetData(widgetAppGroup, widgetPayload(usageLines, new Date()));
+  } catch {
+    console.warn("RunMeter: the widget data could not be written.");
+  }
 }
 
 function startUsagePolling(): void {
@@ -610,6 +622,7 @@ async function runDesktop(): Promise<void> {
   configureOpenAtLogin();
   await startRelay();
   createTray();
+  if (IS_MAC && app.isPackaged) widgetAppGroup = readWidgetAppGroup(process.resourcesPath);
   startUsagePolling();
   mainWindow = createMainWindow();
   scheduleFirstRunPairing();
