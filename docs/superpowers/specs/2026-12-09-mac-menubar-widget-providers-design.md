@@ -36,7 +36,7 @@ CodexとClaudeに加えて、Gemini（Antigravity）とGensparkの残量も、We
 - Mac版はPR #5にある（CI成功、`README.md`がmainと衝突して未マージ）。アドホック署名のZIPで、公開リリースはWindows版だけ。
 - ダッシュボードに出るのはCodexとClaudeだけ（`relay/core/dashboard.ts`の`DEFAULT_PROVIDERS`）。
 - 今の「Gemini」はGoogle Cloud上のGemini API利用量で、ダッシュボードには出ない。パッケージ版にはOAuthクライアントIDが渡らない。
-- Web画面は、知らないサービスIDが1つでもあると応答全体を拒否する（`src/lib/validate-dashboard-snapshot.ts`）。
+- Web画面は、知らないサービスIDが1つでもあると応答全体を拒否する（`src/lib/validate-dashboard-snapshot.ts`）。`src/lib/relay-client.ts`の`normalizeHealth`・`normalizeProviderSnapshot`もサービスIDを3つに固定しているので、あわせて直す。
 
 ## 進め方の比較
 
@@ -76,7 +76,7 @@ CodexとClaudeに加えて、Gemini（Antigravity）とGensparkの残量も、We
 - `agy`の「Claude and GPT models」の行は表示しない（依頼はGeminiの残量のため）。
 - 利用枠の型に`remaining`（残りの数）を足し、Gensparkは`remaining`と`unit: "credits"`で表す。
 - ダッシュボードのサービスは、Codex・Claude・Gemini（Antigravity）・Gensparkの4つになる。日別トークン履歴は、データがあるCodex・Claudeだけのまま。
-- 古いアプリ（新サービスを持たないRelay）につないだWeb画面では、新サービスに「アプリの更新が必要」と表示する。
+- 古いアプリ（新サービスを持たないRelay）につないだWeb画面では、新サービスに「お使いのアプリはまだ対応していません」と表示する。
 
 ### 2. メニューバー
 
@@ -84,6 +84,11 @@ CodexとClaudeに加えて、Gemini（Antigravity）とGensparkの残量も、We
 - 「メニューバーの表示」で、アイコンの横に出すものを選ぶ：**なし（既定）**／残りが最も少ないもの／Codex／Claude／Gemini／Genspark。数字は「残り」の割合、Gensparkはクレジット数。
 - アプリは画面を閉じていても、接続中のサービスを5分ごとに取り直す。
 - 設定は今の`desktop-preferences.json`に任意の項目を足す。`version`は1のままにする（変えると自動起動がオンに戻るため）。
+
+#### 残量として出す値（作る側の判断）
+
+- 枠が複数あるサービスは、**残りが最も少ない枠**の値を枠名つきで出す（週の枠が尽きかけているのに「残り90%」と見せないため）。ウィジェット（中）は枠ごとに出せる範囲で出す。
+- Gensparkは割合が無いので、「残りが最も少ないもの」の比較から外す。
 
 ### 3. macOSウィジェット
 
@@ -111,6 +116,10 @@ CodexとClaudeに加えて、Gemini（Antigravity）とGensparkの残量も、We
 - README（ルート・`desktop`・`relay`）と使い方マニュアル（`/guide`）を、対応サービス・メニューバー・ウィジェット・版に合わせる。コミット・プッシュの前にプレビューを依頼者に見せる。
 - Notionに「RunMeter のプロジェクト構成と依存パッケージ」を作り、仕様・公開URL・直接依存の版・更新待ちのPRを書く。
 
+## Windows版の扱い（提案）
+
+今回はWindowsの新しいSetupを公開しない（Windows実機で確かめられないため）。ソースとCIは対応させる。公開中のv0.1.0の利用者には、新サービスは「お使いのアプリはまだ対応していません」と表示され、CodexとClaudeは今までどおり使える。
+
 ## 出す順番
 
 1. PR #5：mainを取り込んで衝突を解消する。
@@ -123,7 +132,8 @@ CodexとClaudeに加えて、Gemini（Antigravity）とGensparkの残量も、We
 ## 確認方法
 
 - 新しい仕組みごとにテストを1件足し、CIで確かめる。
-- 手元では、画面・メニューバー・ウィジェットの見た目と、署名したアプリの起動だけを確かめる。
+- 手元では、CIで確かめられないものだけを確かめる：画面・メニューバー・ウィジェットの見た目、署名したアプリの起動、ログイン済みの`agy`・`gsk`からの取得。
+- 依頼者のCLIはログアウトしない。Gensparkの未ログインは`GSK_CONFIG`で空の設定を指して確かめる。Antigravityの未ログインは実物で確かめず、未検証として記録する。
 - Windowsでの`agy`・`gsk`の実行は実機が無いため未検証として記録する。
 
 ## 作る側に任せること
