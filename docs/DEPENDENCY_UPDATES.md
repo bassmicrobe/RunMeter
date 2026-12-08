@@ -26,6 +26,7 @@ README から移した、Web UI・Desktop の依存更新記録です。署名�
 - Desktopの`overrides`のうち、使われなくなった`extract-zip`と`tmp`を外しました。`tar`は、7系にある指摘を避けるため8.1.5に固定しています（使うのはビルド用の`node-gyp`だけです）。
 - 依存監査は、Webが0件、Desktopがビルド用ツールの中の6件（moderate）です。
 - サードパーティ表記では、ビルドする機械・配信する機械が自分で取得する画像処理のネイティブバイナリ（`@img/sharp-*`、`@next/safe-image-optimization-*`）を対象外にしています。RunMeterは再配布しません。
+- `windows-signed-build.yml`はPRのCIで走らないため、そこで使うactionsの更新は実行して確かめていません（`setup-dotnet`・`upload-artifact`のリリースノートで、使っている入力に影響する変更が無いことは確認しました）。
 
 ## 2026-10-16 Web UI dependency update
 
