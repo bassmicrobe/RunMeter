@@ -16,7 +16,7 @@ import {
 export const metadata: Metadata = {
   title: "使い方マニュアル",
   description:
-    "RunMeterのWindows版・Mac版のインストール、ペアリング、CodexとClaudeの接続、画面の見方、困ったときの対処。",
+    "RunMeterのWindows版・Mac版のインストール、ペアリング、Codex・Claude・Gemini・Gensparkの接続、画面の見方、困ったときの対処。",
 };
 
 const SECTIONS = [
@@ -25,11 +25,13 @@ const SECTIONS = [
   { id: "pairing", number: "03", title: "この画面とつなぐ" },
   { id: "codex", number: "04", title: "Codexを接続する" },
   { id: "claude", number: "05", title: "Claudeを接続する" },
-  { id: "reading", number: "06", title: "画面の見方" },
-  { id: "resident", number: "07", title: "常駐と自動起動" },
-  { id: "troubleshooting", number: "08", title: "困ったとき" },
-  { id: "uninstall", number: "09", title: "接続の解除・削除" },
-  { id: "privacy", number: "10", title: "データの保存先" },
+  { id: "gemini", number: "06", title: "Geminiを接続する" },
+  { id: "genspark", number: "07", title: "Gensparkを接続する" },
+  { id: "reading", number: "08", title: "画面の見方" },
+  { id: "resident", number: "09", title: "常駐と自動起動" },
+  { id: "troubleshooting", number: "10", title: "困ったとき" },
+  { id: "uninstall", number: "11", title: "接続の解除・削除" },
+  { id: "privacy", number: "12", title: "データの保存先" },
 ] as const satisfies readonly GuideSectionMeta[];
 
 const section = (id: (typeof SECTIONS)[number]["id"]) =>
@@ -51,8 +53,8 @@ export default function GuidePage() {
         </p>
         <h1 className="mt-2 text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">使い方マニュアル</h1>
         <p className="mt-4 max-w-prose text-[15px] leading-8 text-muted-foreground">
-          RunMeterは、このPCのCodexとClaude Codeから利用率と次のリセット日時を取得し、ブラウザの画面にまとめて表示します。
-          インストールから接続まで、Node.jsやコマンドの入力は必要ありません。
+          RunMeterは、このPCのCodex・Claude Code・Antigravity（Gemini）・Gensparkから残りの利用枠を取得し、ブラウザの画面にまとめて表示します。
+          CodexとClaudeは、Node.jsやコマンドの入力なしで接続できます。GeminiとGensparkは、公式のCLIを用意してから接続します。
         </p>
       </header>
 
@@ -66,7 +68,7 @@ export default function GuidePage() {
           >
             <ul className="grid gap-3 sm:grid-cols-2">
               {[
-                ["利用率と残り", "サービスごとの使用率と残り割合を最上段に表示します。"],
+                ["利用率と残り", "サービスごとの使用率と残り割合を最上段に表示します。Gensparkは残りクレジットを表示します。"],
                 ["リセット日時", "5時間・週次など、各サービスが返す利用枠ごとに次のリセットを表示します。"],
                 ["トークン履歴", "日別のトークン数をグラフと「サービス × 日付」の表で、直近90日分まで表示します。"],
                 ["端末内で完結", "認証情報と利用履歴はこのPCだけに保存し、RunMeterのサーバーへ送りません。"],
@@ -78,8 +80,9 @@ export default function GuidePage() {
               ))}
             </ul>
             <p className="text-muted-foreground">
-              Codex連携には公式のCodex CLIまたはCodexデスクトップアプリ、Claude連携にはClaude Codeが別途必要です。
-              RunMeterにはこれらの製品本体は含まれません。
+              Codex連携には公式のCodex CLIまたはCodexデスクトップアプリ、Claude連携にはClaude Code、Gemini連携にはAntigravity CLI（
+              <code className="font-mono text-[0.92em] text-foreground">agy</code>）、Genspark連携にはGenspark CLI（
+              <code className="font-mono text-[0.92em] text-foreground">gsk</code>）が別途必要です。RunMeterにはこれらの製品本体は含まれません。
             </p>
           </GuideSection>
 
@@ -114,6 +117,9 @@ export default function GuidePage() {
                 </GuideSteps>
               </PlatformPanel>
             </div>
+            <GuideNote title="GeminiとGensparkには新しい版が必要です">
+              v0.1.0にはGeminiとGensparkの接続がありません。v0.2.0以降の公開後に入れ直してください。
+            </GuideNote>
             <GuideNote title="Mac版の配布について">
               Mac版は現在プレビューの準備中です。配布開始まではリポジトリから開発者がビルドしたものを使用してください。
             </GuideNote>
@@ -127,7 +133,7 @@ export default function GuidePage() {
               <GuideStep title="RunMeterに表示される6桁のペアリングコードを確認します">
                 初回起動時に自動で表示されます。<UiLabel>コードをコピー</UiLabel>でコピーできます。
               </GuideStep>
-              <GuideStep title="利用状況画面で、CodexまたはClaudeの「接続」を押します" />
+              <GuideStep title="利用状況画面で、使うサービスの「接続」を押します" />
               <GuideStep title="ペアリングコード欄に入力し、「この端末とペアリング」を押します">
                 コードは5分間・1回だけ有効です。期限が切れたら、常駐アイコンのメニューから
                 <UiLabel>ペアリングコードを表示</UiLabel>を選んで新しいコードを使ってください。
@@ -166,10 +172,34 @@ export default function GuidePage() {
             </GuideNote>
           </GuideSection>
 
+          <GuideSection section={section("gemini")} lead="Antigravity CLIのGeminiの利用枠（5時間枠と週の枠）を読み取ります。RunMeterはログイン情報を読みません。">
+            <GuideSteps>
+              <GuideStep title="Antigravity CLI（agy）をこのPCにインストールし、ログインしておきます">
+                インストールした直後は、RunMeterを終了してから起動し直してください。
+              </GuideStep>
+              <GuideStep title="Geminiの「接続」を開き、接続ボタンを押します">
+                未ログインの場合は、ログインの手順が表示されます。
+              </GuideStep>
+            </GuideSteps>
+          </GuideSection>
+
+          <GuideSection section={section("genspark")} lead="Genspark CLIから残りクレジットとプラン名を読み取ります。メールアドレスや氏名は保存しません。">
+            <GuideSteps>
+              <GuideStep title="Genspark CLI（gsk）をインストールします">
+                Node.jsを入れたPCで
+                <code className="font-mono text-[0.92em] text-foreground">npm install -g @genspark/cli</code>
+                を実行し、RunMeterを起動し直します。
+              </GuideStep>
+              <GuideStep title="Gensparkの「接続」を開き、接続ボタンを押します">
+                未ログインの場合は認証ページのリンクが表示されます。開いて認証してください。
+              </GuideStep>
+            </GuideSteps>
+          </GuideSection>
+
           <GuideSection section={section("reading")} lead="画面は15秒ごとに自動で更新されます。タブを表示していない間は取得を止め、戻ったときにすぐ更新します。">
             <dl className="divide-y divide-border rounded-lg border border-border bg-card">
               {[
-                ["利用率とリセット", "サービスごとの使用率、残り割合、利用枠の種類（5時間・週次など）と次のリセット日時です。"],
+                ["利用率とリセット", "サービスごとの使用率、残り割合、利用枠の種類（5時間・週次など）と次のリセット日時です。Gensparkは割合が無いため、残りクレジットを表示します。"],
                 ["トークンの推移", "日別トークン数のグラフです。表示期間を切り替えられます。"],
                 ["利用履歴", "「サービス × 日付」の表で日ごとの使用量を確認できます。横にスクロールできます。"],
                 ["公式画面", "各サービスの公式の利用状況ページへのリンクです。料金や最終的な上限は公式画面を正としてください。"],
@@ -191,6 +221,8 @@ export default function GuidePage() {
           >
             <dl className="divide-y divide-border rounded-lg border border-border bg-card">
               {[
+                ["残量の行", "接続中のサービスの残りをメニューの先頭に表示します。5分ごとに更新し、押すと画面が開きます。"],
+                ["メニューバーの表示", "Macのみ。アイコンの横に出す数字を選びます（なし、残りが最も少ないもの、各サービス）。初回は「なし」です。"],
                 ["RunMeterを開く", "閉じたウィンドウをもう一度表示します。"],
                 ["画面を再読み込み", "通信が切れたあとなど、画面を読み込み直します。"],
                 ["ペアリングコードを表示", "新しいブラウザとつなぐときに使います。"],
@@ -208,6 +240,10 @@ export default function GuidePage() {
             <p className="text-muted-foreground">
               Macでは、ウィンドウを閉じるとDockのアイコンも消え、メニューバーだけに残ります。
             </p>
+            <GuideNote title="Macのウィジェット">
+              Developer IDで署名した版は、macOS 14以降でウィジェット（小・中）を置けます。デスクトップを右クリックして
+              <UiLabel>ウィジェットを編集</UiLabel>を選び、RunMeterを追加してください。表示の更新は約15分ごとで、取得日時を併せて表示します。
+            </GuideNote>
           </GuideSection>
 
           <GuideSection section={section("troubleshooting")}>
@@ -233,6 +269,13 @@ export default function GuidePage() {
               <GuideQuestion question="Claudeの値が表示されない">
                 <p>
                   <UiLabel>Claude Codeを検出</UiLabel>のあと、Claude Codeで1回以上メッセージを送ってください。値はClaude Codeのステータスラインが更新されたときに届きます。
+                </p>
+              </GuideQuestion>
+              <GuideQuestion question="GeminiやGensparkが「見つかりません」と表示される">
+                <p>
+                  ターミナルで<code className="font-mono text-[0.92em] text-foreground">agy</code>または
+                  <code className="font-mono text-[0.92em] text-foreground">gsk</code>
+                  が実行できることを確認し、RunMeterを終了してから起動し直してください。
                 </p>
               </GuideQuestion>
               <GuideQuestion question="「画面に接続できませんでした」と表示される">
@@ -311,7 +354,7 @@ export default function GuidePage() {
               </table>
             </div>
             <p className="text-muted-foreground">
-              ブラウザに保存するのは、取り消し可能なRunMeter用のトークンだけです。利用履歴はPC単位で保存し、アカウントを切り替えても同じ履歴にまとまります。
+              GeminiとGensparkのログイン情報は各CLIが管理し、RunMeterは読まず、保存しません。ブラウザに保存するのは、取り消し可能なRunMeter用のトークンだけです。利用履歴はPC単位で保存し、アカウントを切り替えても同じ履歴にまとまります。
               詳しくは<Link href="/licenses" className={linkClass}>ライセンス・OSS表記</Link>と
               <a href="https://github.com/bassmicrobe/RunMeter" className={linkClass}>ソースコード</a>
               も参照してください。
