@@ -1,7 +1,7 @@
 {
   "name": "runmeter",
   "productName": "RunMeter",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -30,7 +30,8 @@
     "package": "npm run typecheck && npm run build && electron-forge package --platform=win32 --arch=x64 && npm run verify:licenses",
     "make": "npm run typecheck && npm run build && electron-forge make --platform=win32 --arch=x64 && npm run verify:licenses && npm run verify:installer-licenses",
     "package:mac": "npm run typecheck && npm run build && electron-forge package --platform=darwin && npm run verify:licenses",
-    "make:mac": "npm run typecheck && npm run build && electron-forge make --platform=darwin && npm run verify:licenses"
+    "make:mac": "npm run typecheck && npm run build && electron-forge make --platform=darwin && npm run verify:licenses",
+    "make:mac:signed": "node scripts/make-signed-mac.mjs"
   },
   "config": {
     "forge": "./forge.config.cjs"

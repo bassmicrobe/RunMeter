@@ -1,6 +1,6 @@
 {
   "name": "runmeter",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "MIT",
   "description": "Codex・Claudeの利用率、リセット日時、トークン履歴を端末内で確認するWeb／Windows・Mac向けダッシュボード。AI認証情報・利用データのクラウド保存なし。",
@@ -22,6 +22,7 @@
     "desktop:make": "npm --prefix desktop run make",
     "desktop:package:mac": "npm --prefix desktop run package:mac",
     "desktop:make:mac": "npm --prefix desktop run make:mac",
+    "desktop:make:mac:signed": "npm --prefix desktop run make:mac:signed",
     "desktop:make:signed": "npm --prefix desktop run make:signed",
     "test": "npm run test:relay",
     "test:relay": "npm --prefix relay test",

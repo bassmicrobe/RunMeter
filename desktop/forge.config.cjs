@@ -6,6 +6,31 @@ const { FuseVersion, FuseV1Options } = require("@electron/fuses");
 const { FusesPlugin } = require("@electron-forge/plugin-fuses");
 const { getWindowsSignOptions } = require("./scripts/windows-signing.cjs");
 const windowsSign = getWindowsSignOptions();
+// Developer ID signing and the widget, only when both values are given.
+const { RUNMETER_MAC_SIGN_IDENTITY, RUNMETER_MAC_TEAM_ID, RUNMETER_NOTARY_PROFILE } = process.env;
+const macSigning = Boolean(
+  process.platform === "darwin" && RUNMETER_MAC_SIGN_IDENTITY && RUNMETER_MAC_TEAM_ID,
+);
+const widgetDirectory = path.resolve(__dirname, "dist", "widget");
+
+function macSignOptions() {
+  return {
+    identity: RUNMETER_MAC_SIGN_IDENTITY,
+    // The packager otherwise reports a signing failure as a success.
+    continueOnError: false,
+    // The Bridge runtime keeps the signature of the official Node.js release.
+    ignore: (file) => file.endsWith("/Contents/Resources/bridge/node"),
+    optionsForFile: (file) => {
+      if (file.includes("/RunMeterWidget.appex")) {
+        return { entitlements: path.join(widgetDirectory, "widget.entitlements.plist") };
+      }
+      if (file.endsWith("/RunMeter.app") || file.endsWith("/RunMeter.app/Contents/MacOS/RunMeter")) {
+        return { entitlements: path.join(widgetDirectory, "app.entitlements.plist") };
+      }
+      return {};
+    },
+  };
+}
 
 module.exports = {
   packagerConfig: {
@@ -26,6 +51,11 @@ module.exports = {
       /^\/navigation-policy\.ts$/,
       /^\/installer\.ts$/,
       /^\/shell-path\.ts$/,
+      /^\/usage-summary\.ts$/,
+      /^\/preferences\.ts$/,
+      /^\/widget-data\.ts$/,
+      /^\/widget(?:\/|$)/,
+      /^\/dist\/widget(?:\/|$)/,
       /^\/tests(?:\/|$)/,
       /^\/scripts(?:\/|$)/,
       /^\/licenses(?:\/|$)/,
@@ -40,6 +70,10 @@ module.exports = {
       // Download cache for the macOS Bridge runtime archive.
       /^\/node_modules\/\.cache(?:\/|$)/,
     ],
+    ...(macSigning ? { osxSign: macSignOptions() } : {}),
+    ...(macSigning && RUNMETER_NOTARY_PROFILE
+      ? { osxNotarize: { keychainProfile: RUNMETER_NOTARY_PROFILE } }
+      : {}),
   },
   makers: [
     {
@@ -78,10 +112,21 @@ module.exports = {
       for (const name of ["LICENSE", "LICENSES.chromium.html"]) {
         fs.copyFileSync(path.join(buildPath, name), path.join(resources, name));
       }
+      if (!macSigning) return;
+      // Added before signing so the app's seal covers the widget.
+      fs.cpSync(
+        path.join(widgetDirectory, "RunMeterWidget.appex"),
+        path.join(buildPath, "Electron.app", "Contents", "PlugIns", "RunMeterWidget.appex"),
+        { recursive: true },
+      );
+      fs.copyFileSync(
+        path.join(widgetDirectory, "widget-config.json"),
+        path.join(resources, "widget-config.json"),
+      );
     },
     // Renaming and the Info.plist change invalidate Electron's ad-hoc
     // signature, and a quarantined bundle with a broken seal is reported as
-    // damaged with no way to open it. Until Developer ID signing is set up,
+    // damaged with no way to open it. Without Developer ID signing,
     // re-seal the whole bundle ad hoc so Gatekeeper offers "Open Anyway".
     postPackage: async (config, { platform, outputPaths }) => {
       if (platform !== "darwin" || config.packagerConfig.osxSign) return;

@@ -1,6 +1,6 @@
 # RunMeter Local Relay
 
-RunMeterのWeb画面と、同じPC上のCodex・Claude・Geminiを接続するローカル専用プロセスです。`127.0.0.1:47831`以外では待ち受けません。AIサービスの認証情報や利用履歴をVercelへ送信する機能はありません。
+RunMeterのWeb画面と、同じPC上のCodex・Claude・Gemini・Gensparkを接続するローカル専用プロセスです。`127.0.0.1:47831`以外では待ち受けません。AIサービスの認証情報や利用履歴をVercelへ送信する機能はありません。
 
 ## 起動
 
@@ -46,7 +46,17 @@ npm --prefix relay start
 
 ブリッジはClaude Codeから渡されるJSONのうち、`rate_limits`と`context_window`の数値だけをRelayへ送ります。セッションID、作業ディレクトリ、リポジトリ、会話ファイルのパスは送信・保存しません。専用Bearerは`ingest:claude`だけに制限され、スナップショットなど他のAPIは読めません。
 
-### Gemini
+### Gemini（Antigravity）
+
+プロバイダーIDは`antigravity`です。`agy -p /usage`を実行して、Geminiの5時間枠と週の枠の残り・リセット日時を読みます。RunMeterはAntigravityの認証情報を読みません。未ログインの場合は、ログインの手順を返します。
+
+### Genspark
+
+`gsk me`を実行して、残りクレジットとプラン名だけを残します。メールアドレス・氏名などは保存せず、ログにも書きません。未ログインで接続すると`gsk login --no-open`を起動して認証ページのURLを返します。
+
+どちらもCLIの結果は保存した値をすぐ返し、古ければ裏で取り直します。CLIは専用のプロセスグループで動かし、時間切れのときはまとめて停止します。
+
+### Gemini API（画面には表示しません）
 
 Relayの配布者がGoogle Desktop OAuthクライアントを1回だけ設定します。`google-oauth.env.example`を`.env`へコピーし、クライアントIDを書き換えてください。`npm --prefix relay start`はこの`.env`を自動で読み込みます。利用者がWeb画面へクライアントID・シークレット・プロジェクトIDを入力する必要はありません。
 

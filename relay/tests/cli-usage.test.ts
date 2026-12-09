@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import test from "node:test";
 
 import { createAntigravityAdapter, parseAntigravityUsage } from "../adapters/antigravity.ts";
 import { createCliRunner, type CliResult } from "../adapters/cli-runner.ts";
+import { CliUsageAdapter } from "../adapters/cli-usage.ts";
 import { RelayStore } from "../storage.ts";
 
 const ROWS =
@@ -37,7 +38,9 @@ test("a CLI provider reads only after connect, shares one running read and keeps
   await adapter.getStatus();
   assert.equal(runs, 0);
 
-  assert.equal((await adapter.connect({})).kind, "connected");
+  const [connected] = await Promise.all([adapter.connect({}), adapter.refresh()]);
+  assert.equal(connected.kind, "connected");
+  assert.equal(runs, 1);
   await Promise.all([adapter.refresh(), adapter.refresh()]);
   assert.equal(runs, 2);
 
@@ -47,20 +50,55 @@ test("a CLI provider reads only after connect, shares one running read and keeps
   assert.equal(failed.windows.length, 2);
 });
 
-test("a CLI that hangs behind a wrapper is stopped at the timeout", { skip: process.platform === "win32" }, async (t) => {
+test("an unfinished sign-in stops being 'connecting' after ten minutes", async (t) => {
+  const store = new RelayStore(":memory:");
+  t.after(() => store.close());
+  let now = 0;
+  const adapter = new CliUsageAdapter(store, {
+    id: "genspark",
+    displayName: "Genspark",
+    read: async () => ({ kind: "signed-out" }),
+    signIn: async () => ({ type: "instructions", title: "sign in", steps: [] }),
+    installHint: "",
+    now: () => now,
+  });
+
+  await adapter.connect({});
+  assert.equal((await adapter.getStatus()).status, "connecting");
+
+  now = 10 * 60_000;
+  await adapter.getStatus();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal((await adapter.getStatus()).status, "error");
+});
+
+test("a CLI whose child keeps the pipes is given up at the timeout", async (t) => {
   const directory = mkdtempSync(join(tmpdir(), "runmeter-cli-"));
   const previousPath = process.env.PATH;
   t.after(() => {
     process.env.PATH = previousPath;
-    rmSync(directory, { recursive: true, force: true });
+    rmSync(directory, { recursive: true, force: true, maxRetries: 5 });
   });
-  // Like a version manager's shim: the work happens in a child that keeps the pipes.
-  writeFileSync(join(directory, "gsk"), "#!/bin/sh\nsleep 30 &\nwait\n");
-  chmodSync(join(directory, "gsk"), 0o755);
+  // Like a version manager's shim: the work happens in a child that keeps the
+  // pipes, here in a group of its own so that no kill closes them for us.
+  const script = [
+    'require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 8000)"],',
+    '  { stdio: "inherit", detached: true });',
+    "setTimeout(() => {}, 8000);",
+  ].join("\n");
+  if (process.platform === "win32") {
+    writeFileSync(join(directory, "gsk.cmd"), "");
+    mkdirSync(join(directory, "node_modules", "fake"), { recursive: true });
+    writeFileSync(join(directory, "node_modules", "fake", "index.js"), script);
+  } else {
+    writeFileSync(join(directory, "gsk"), `#!/usr/bin/env node\n${script}`);
+    chmodSync(join(directory, "gsk"), 0o755);
+  }
   process.env.PATH = `${directory}${delimiter}${previousPath}`;
 
   const started = Date.now();
-  const result = await createCliRunner("gsk")(["me"], { timeoutMs: 300 });
+  const run = createCliRunner("gsk", { windowsNodeScript: ["fake", "index.js"] });
+  const result = await run(["me"], { timeoutMs: 500 });
   assert.equal(result.code, null);
   assert.ok(Date.now() - started < 5_000);
 });

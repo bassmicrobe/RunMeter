@@ -230,7 +230,7 @@ export class CodexAppServerClient implements CodexRpcClient {
             clientInfo: {
               name: "runmeter",
               title: "RunMeter",
-              version: "0.1.0",
+              version: "0.2.0",
             },
           },
           this.#initializeTimeoutMs,

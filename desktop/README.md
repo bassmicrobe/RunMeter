@@ -8,7 +8,7 @@ RunMeterのWeb UIとLocal RelayをElectronにまとめたWindows版・Mac版で�
 
 1. `RunMeterSetup.exe`をダブルクリック
 2. RunMeterが起動すると表示される6桁コードをコピー
-3. CodexまたはClaudeの「接続」を押し、ペアリングコード欄へ入力
+3. 使うサービスの「接続」を押し、ペアリングコード欄へ入力
 
 画面の表示にはインターネット接続が必要です。接続できない場合は「もう一度読み込む」、または通知領域メニューの「画面を再読み込み」から復帰できます。
 
@@ -16,21 +16,29 @@ Relayは通知領域で動作します。初回はWindowsログイン時の自�
 
 Claudeを接続すると、既存の`~/.claude/settings.json`を保持したまま、Claude Code公式`statusLine`を使うRunMeterブリッジを追加します。必要なNode.jsランタイムはアプリに同梱するため、利用者による追加インストールは不要です。切断時はRunMeterが設定した内容との一致を確認してから以前の設定へ戻します。
 
-Codex連携には公式Codex CLIまたは対応するCodexデスクトップ環境、Claude連携にはClaude Codeが別途必要です。RunMeterのSetupにはこれらの製品本体は含まれません。
+Codex連携には公式Codex CLIまたは対応するCodexデスクトップ環境、Claude連携にはClaude Codeが別途必要です。RunMeterのSetupにはこれらの製品本体は含まれません。Gemini連携にはログイン済みのAntigravity CLI（`agy`）、Genspark連携にはGenspark CLI（`gsk`）が必要です。
+
+## メニューの残量表示
+
+- 通知領域（Windows）・メニューバー（Mac）のメニューの先頭に、接続中のサービスを1行ずつ表示します。起動の直後と5分ごとに取り直します。押すと画面が開きます。
+- 枠が複数あるサービスは、リセット前の枠のうち残りが最も少ないものを表示します。すべてリセット時刻を過ぎた場合は数字を出さず「更新待ち」にします。
+- Macは「メニューバーの表示」でアイコン横の数字を選べます（なし／残りが最も少ないもの／各サービス。初期値はなし）。
+- 別のRelayが動いているときは、残量の行を出しません。
 
 ## Mac版の仕様
 
 - 対象：Apple Silicon（arm64）。ForgeとBridge用Node.jsはビルドしたMacのアーキテクチャに合わせるため、Intel Mac用はIntel Macでビルドします（未検証）。
 - 配布形式：`@electron-forge/maker-zip`で`RunMeter.app`だけを入れたZIP。DMGは作りません。
 - Bundle ID：`jp.cybereye-tech.runmeter`。カテゴリは開発ツールです。
-- 署名：Developer ID署名とAppleの公証は未設定です。名前変更とInfo.plistの書き換えでElectronのアドホック署名が無効になるため、`postPackage`でバンドル全体をアドホック署名し直し、`codesign --verify --deep --strict`で確認します。同梱Bridge用`node`はNode.js公式のDeveloper ID署名（Node.js Foundation）をそのまま保ちます。起動時にデータフォルダーへコピーする際、`com.apple.quarantine`属性は引き継がれないことを確認済みです。正式配布にはDeveloper ID Application証明書での署名・公証・staplingが必要です。
+- 署名：`RUNMETER_MAC_SIGN_IDENTITY`と`RUNMETER_MAC_TEAM_ID`を指定したビルドはDeveloper IDで署名します（[手順](../docs/MAC_SIGNING.md)）。指定が無いビルドは、名前変更とInfo.plistの書き換えでElectronのアドホック署名が無効になるため、`postPackage`でバンドル全体をアドホック署名し直し、`codesign --verify --deep --strict`で確認します。同梱Bridge用`node`はNode.js公式のDeveloper ID署名（Node.js Foundation）をそのまま保ちます。起動時にデータフォルダーへコピーする際、`com.apple.quarantine`属性は引き継がれないことを確認済みです。正式配布には署名・公証・staplingが必要です。
+- ウィジェット：署名ビルドだけに入ります。`widget/RunMeterWidget.swift`をXcodeの`swiftc`でビルドし、`Contents/PlugIns/`に置きます。アプリはApp Groupの共有フォルダーに表示する値だけの`widget.json`を書き、ウィジェットは通信しません。小は3サービスまで、中は4サービスとリセット・取得日時を表示します。対象はmacOS 14以降です。
 - 常駐：メニューバーにテンプレート画像のアイコンを表示します。ウィンドウを閉じるとDockからも隠し、メニューバーの「RunMeterを開く」かDockのアイコンで再表示します。
 - 自動起動：Windows版と同じく初回に有効にし、メニューバーの「ログイン時に起動」で切り替えます。macOSは起動引数を渡せないため、`app.getLoginItemSettings().wasOpenedAtLogin`でログイン時の起動を判定し、ウィンドウを出さずに常駐します。
 - 配置：「アプリケーション」フォルダー以外から起動すると移動を確認します（App Translocationで一時的な場所から起動されると、ログイン項目が壊れるため）。
 - PATH：Finderやログイン項目から起動したアプリはシステムの最小PATHで動くため、パッケージ版は起動時にログインシェル（`$SHELL -ilc`、5秒で打ち切り）のPATHを読み取ります。そのあとに`/opt/homebrew/bin`、`/usr/local/bin`、`~/.local/bin`、`~/.npm-global/bin`、`~/.volta/bin`、`/Applications/Codex.app/Contents/Resources`を加えてCodexを探します。
 - 保存先：Relayのデータと、Electronのブラウザープロファイルはどちらも`~/Library/Application Support/RunMeter`に置きます。ファイル名は重なりません。
 - アンインストール：Mac版には削除時の処理がありません。削除前にアプリからClaudeの接続を解除してください。解除せずに削除しても、Bridgeはデータフォルダー側にあるためClaude Codeのステータスラインは動き続けます。
-- CI：`security-dependencies.yml`の`macos-desktop`ジョブ（macos-latest、arm64）が、Desktopの単体テスト・型検査・Bridge検証・隔離smoke・Electronの版とTLS・未署名ZIPの生成・Bundle ID・アドホック署名の封印を確認します。配布やartifact保存はしません。
+- CI：`security-dependencies.yml`の`macos-desktop`ジョブ（macos-latest、arm64）が、Desktopの単体テスト・型検査・ウィジェットのコンパイル・Bridge検証・隔離smoke・Electronの版とTLS・未署名ZIPの生成・Bundle ID・アドホック署名の封印を確認します。配布やartifact保存はしません。
 
 ## 更新とアンインストール
 
@@ -64,6 +72,10 @@ npm run desktop:make:mac
 ```
 
 生成先：`desktop/out/make/zip/darwin/arm64/RunMeter-darwin-arm64-<版>.zip`（アプリ本体は`desktop/out/RunMeter-darwin-arm64/RunMeter.app`）
+
+Developer ID署名とウィジェット入りのビルドは`npm run desktop:make:mac:signed`です。
+
+Windowsの未署名プレビューは、GitHub Actionsの「Windows preview build」を手動で実行しても作れます（成果物の保存まで。公開はしません）。
 
 Bridge用Node.jsは、Windowsでは`node-win-x64`パッケージから、Macではnodejs.orgの公式`node-v<版>-darwin-<arch>.tar.gz`から取り出します。`node-darwin-arm64`パッケージは24系が公開されていないためです。アーカイブは`scripts/prepare-bridge-runtime.mjs`に固定したSHA-256（公式`SHASUMS256.txt`の値）と一致した場合だけ展開し、`node_modules/.cache/runmeter-node/`に保存します。`node-win-x64`はMacで`npm ci`できるように`optionalDependencies`に置き、`app.asar`には入れません。
 
