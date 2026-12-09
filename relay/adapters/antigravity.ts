@@ -41,10 +41,13 @@ export function parseAntigravityUsage(stdout: string): UsageWindow[] {
   return windows;
 }
 
-async function readAntigravityUsage(run: RunCli): Promise<CliUsageResult> {
+async function readAntigravityUsage(
+  run: RunCli,
+  signal?: AbortSignal,
+): Promise<CliUsageResult> {
   try {
     // The unmodified CLI prints its own /usage; its sign-in never leaves agy.
-    const result = await run(["-p", "/usage", "--print-timeout", "20s"]);
+    const result = await run(["-p", "/usage", "--print-timeout", "20s"], { signal });
     const windows = parseAntigravityUsage(result.stdout);
     if (windows.length > 0) return { kind: "ok", windows };
     return /log ?in|sign ?in|authenticat/i.test(`${result.stdout}\n${result.stderr}`)
@@ -64,7 +67,7 @@ export function createAntigravityAdapter(
   return new CliUsageAdapter(store, {
     id: "antigravity",
     displayName: "Gemini（Antigravity）",
-    read: () => readAntigravityUsage(run),
+    read: (signal) => readAntigravityUsage(run, signal),
     signIn: async () => ({
       type: "instructions",
       title: "Antigravityにログイン",

@@ -1,9 +1,9 @@
 import type { ProviderConnectAction } from "../core/types.ts";
 import type { RelayStore } from "../storage.ts";
 import {
+  abandonCli,
   createCliRunner,
   spawnCli,
-  stopCli,
   type CliRunnerOptions,
   type RunCli,
 } from "./cli-runner.ts";
@@ -43,9 +43,12 @@ export function parseGensparkAccount(stdout: string): { balance: number; planTyp
   }
 }
 
-export async function readGensparkUsage(run: RunCli): Promise<CliUsageResult> {
+export async function readGensparkUsage(
+  run: RunCli,
+  signal?: AbortSignal,
+): Promise<CliUsageResult> {
   try {
-    const result = await run(["me"]);
+    const result = await run(["me"], { signal });
     if (result.code !== 0) {
       return /API key|401|unauthori[sz]ed/i.test(result.stderr)
         ? { kind: "signed-out" }
@@ -81,11 +84,17 @@ function startGensparkLogin(): Promise<GensparkLogin> {
     const child = spawnCli("gsk", ["login", "--no-open"], GENSPARK_CLI_OPTIONS);
     let output = "";
     let settled = false;
-    const lifetime = setTimeout(() => stopCli(child), LOGIN_LIFETIME_MS);
-    const urlTimeout = setTimeout(() => stopCli(child), LOGIN_URL_TIMEOUT_MS);
+    let finish = () => {};
+    // Settle without waiting for "close", which may never come after a kill.
+    const stop = () => {
+      abandonCli(child);
+      finish();
+    };
+    const lifetime = setTimeout(stop, LOGIN_LIFETIME_MS);
+    const urlTimeout = setTimeout(stop, LOGIN_URL_TIMEOUT_MS);
     lifetime.unref();
     const done = new Promise<void>((exited) => {
-      const finish = () => {
+      finish = () => {
         clearTimeout(lifetime);
         clearTimeout(urlTimeout);
         exited();
@@ -106,7 +115,7 @@ function startGensparkLogin(): Promise<GensparkLogin> {
       if (!url) return;
       settled = true;
       clearTimeout(urlTimeout);
-      resolve({ url, cancel: () => stopCli(child), done });
+      resolve({ url, cancel: stop, done });
     };
     child.stdout?.on("data", read);
     child.stderr?.on("data", read);
@@ -138,7 +147,7 @@ export function createGensparkAdapter(
   return new CliUsageAdapter(store, {
     id: "genspark",
     displayName: "Genspark",
-    read: () => readGensparkUsage(run),
+    read: (signal) => readGensparkUsage(run, signal),
     signIn,
     cancelSignIn: () => {
       const pending = login;

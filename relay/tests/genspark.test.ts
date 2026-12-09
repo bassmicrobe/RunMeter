@@ -18,8 +18,17 @@ test("Genspark sign-in starts one login and stops it on disconnect", async (t) =
   t.after(() => store.close());
   let starts = 0;
   let cancels = 0;
+  let hang = false;
+  let readSignal: AbortSignal | undefined;
+  const signedOut = { code: 1, stdout: "", stderr: "[ERROR] API key is required." };
   const adapter = createGensparkAdapter(store, {
-    run: async () => ({ code: 1, stdout: "", stderr: "[ERROR] API key is required." }),
+    run: (_args, options) => {
+      readSignal = options?.signal;
+      if (!hang) return Promise.resolve(signedOut);
+      return new Promise((resolve) => {
+        options?.signal?.addEventListener("abort", () => resolve(signedOut));
+      });
+    },
     startLogin: async () => {
       starts += 1;
       return {
@@ -35,7 +44,12 @@ test("Genspark sign-in starts one login and stops it on disconnect", async (t) =
   assert.equal(first.kind === "action-required" && first.action.type, "open-url");
   assert.equal(starts, 1);
 
+  hang = true;
+  const reading = adapter.refresh();
+  await new Promise((resolve) => setImmediate(resolve));
   await adapter.disconnect();
+  await reading;
+  assert.equal(readSignal?.aborted, true);
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(cancels, 1);
 });

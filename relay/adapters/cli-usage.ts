@@ -8,9 +8,13 @@ import type {
 } from "../core/types.ts";
 import type { RelayStore } from "../storage.ts";
 
-const CACHE_MS = 5 * 60_000;
+// A little under the five minute poll of the resident menu, so that every poll
+// finds the value old enough to read again.
+const CACHE_MS = 4.5 * 60_000;
 // While the user is signing in, the Web page polls every few seconds.
 const CONNECTING_RETRY_MS = 5_000;
+// As long as `gsk login` waits. After this a missing sign-in is an error.
+const CONNECTING_WINDOW_MS = 10 * 60_000;
 
 export type CliUsageResult =
   | { kind: "ok"; windows: UsageWindow[]; planType?: string }
@@ -22,7 +26,7 @@ export interface CliUsageOptions {
   id: "antigravity" | "genspark";
   displayName: string;
   /** Runs the official CLI. Must not read or return credentials. */
-  read(): Promise<CliUsageResult>;
+  read(signal?: AbortSignal): Promise<CliUsageResult>;
   signIn(): Promise<ProviderConnectAction>;
   cancelSignIn?(): void;
   installHint: string;
@@ -45,7 +49,8 @@ export class CliUsageAdapter implements ProviderAdapter {
   #attached: boolean;
   #generation = 0;
   #lastReadAt: number | null = null;
-  #inFlight: { generation: number; promise: Promise<ProviderSnapshot> } | null = null;
+  #connectingUntil = 0;
+  #running: { abort: AbortController; result: Promise<CliUsageResult> } | null = null;
 
   constructor(store: RelayStore, options: CliUsageOptions) {
     this.id = options.id;
@@ -63,7 +68,10 @@ export class CliUsageAdapter implements ProviderAdapter {
   async getStatus(): Promise<ProviderSnapshot> {
     if (!this.#attached) return this.#disconnectedSnapshot();
     const current = this.#currentSnapshot();
-    const maximumAge = current.status === "connecting" ? CONNECTING_RETRY_MS : CACHE_MS;
+    const connecting = current.status === "connecting";
+    // An abandoned sign-in, also one stored before a restart: read once more now.
+    if (connecting && this.#now() >= this.#connectingUntil) this.#lastReadAt = null;
+    const maximumAge = connecting ? CONNECTING_RETRY_MS : CACHE_MS;
     const fresh = this.#lastReadAt !== null && this.#now() - this.#lastReadAt < maximumAge;
     if (!fresh) void this.refresh().catch(() => undefined);
     return current;
@@ -72,29 +80,21 @@ export class CliUsageAdapter implements ProviderAdapter {
   async refresh(): Promise<ProviderSnapshot> {
     if (!this.#attached) return this.#disconnectedSnapshot();
     const generation = this.#generation;
-    if (this.#inFlight?.generation === generation) return this.#inFlight.promise;
-    const operation = {
-      generation,
-      promise: this.#read().then((result) =>
-        generation === this.#generation ? this.#apply(result) : this.#currentSnapshot(),
-      ),
-    };
-    this.#inFlight = operation;
-    try {
-      return await operation.promise;
-    } finally {
-      if (this.#inFlight === operation) this.#inFlight = null;
-    }
+    const result = await this.#read();
+    return generation === this.#generation ? this.#apply(result) : this.#currentSnapshot();
   }
 
   async connect(_request: ProviderConnectRequest): Promise<ProviderConnectResult> {
     const generation = ++this.#generation;
     this.#attached = true;
     this.#lastReadAt = null;
+    this.#connectingUntil = this.#now() + CONNECTING_WINDOW_MS;
     const result = await this.#read();
     if (generation !== this.#generation) return this.#cancelled();
 
     if (result.kind === "not-installed") {
+      // A refresh waiting for the same read must not attach the provider again.
+      this.#generation += 1;
       this.#attached = false;
       const snapshot = this.#disconnectedSnapshot();
       this.#store.saveProviderSnapshot(snapshot);
@@ -135,21 +135,34 @@ export class CliUsageAdapter implements ProviderAdapter {
     this.#generation += 1;
     this.#attached = false;
     this.#lastReadAt = null;
+    this.#stopRead();
     this.#options.cancelSignIn?.();
     this.#store.saveProviderSnapshot(this.#disconnectedSnapshot());
   }
 
   async dispose(): Promise<void> {
     this.#generation += 1;
+    this.#stopRead();
     this.#options.cancelSignIn?.();
   }
 
-  async #read(): Promise<CliUsageResult> {
-    try {
-      return await this.#options.read();
-    } catch {
-      return { kind: "unavailable" };
-    }
+  /** One CLI process at a time: connect and refresh share a running read. */
+  #read(): Promise<CliUsageResult> {
+    if (this.#running) return this.#running.result;
+    const abort = new AbortController();
+    const result = Promise.resolve()
+      .then(() => this.#options.read(abort.signal))
+      .catch((): CliUsageResult => ({ kind: "unavailable" }))
+      .finally(() => {
+        if (this.#running?.abort === abort) this.#running = null;
+      });
+    this.#running = { abort, result };
+    return result;
+  }
+
+  #stopRead(): void {
+    this.#running?.abort.abort();
+    this.#running = null;
   }
 
   #apply(result: CliUsageResult): ProviderSnapshot {
@@ -169,6 +182,8 @@ export class CliUsageAdapter implements ProviderAdapter {
       };
     } else {
       const hasValues = (previous?.windows.length ?? 0) > 0;
+      const awaitingSignIn =
+        !hasValues && result.kind === "signed-out" && this.#now() < this.#connectingUntil;
       const message =
         result.kind === "signed-out"
           ? `${this.displayName}にログインしていません。接続画面からもう一度認証してください。`
@@ -180,9 +195,9 @@ export class CliUsageAdapter implements ProviderAdapter {
         ...(hasValues && previous
           ? { windows: previous.windows, updatedAt: previous.updatedAt, ingestion: "poll" as const }
           : {}),
-        status: hasValues ? "degraded" : result.kind === "signed-out" ? "connecting" : "error",
+        status: hasValues ? "degraded" : awaitingSignIn ? "connecting" : "error",
         metadata: { attached: true },
-        ...(hasValues || result.kind !== "signed-out"
+        ...(!awaitingSignIn
           ? { error: { code: `${this.id}_${result.kind.replace("-", "_")}`, message } }
           : {}),
       };
