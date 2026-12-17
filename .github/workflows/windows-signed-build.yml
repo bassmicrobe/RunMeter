@@ -24,7 +24,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - run: npm ci --no-audit --no-fund
       - run: npm --prefix desktop ci --no-audit --no-fund
       - run: npm run licenses:check && npm run lint
@@ -70,7 +70,7 @@ jobs:
           }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           dotnet-version: '8.0.x'
