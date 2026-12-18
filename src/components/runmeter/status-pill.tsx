@@ -61,6 +61,8 @@ const providerLabels: Record<ProviderId, string> = {
   codex: "Codex",
   claude: "Claude",
   gemini: "Gemini",
+  antigravity: "Gemini（Antigravity）",
+  genspark: "Genspark",
 };
 
 export function ProviderPill({ provider }: { provider: ProviderId }) {

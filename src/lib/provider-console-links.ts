@@ -22,4 +22,14 @@ export const PROVIDER_CONSOLE_LINKS: Record<ProviderId, ProviderConsoleLink> = {
     url: "https://aistudio.google.com/usage",
     scope: "選択したGoogle CloudプロジェクトのGemini API利用量と上限です。",
   },
+  antigravity: {
+    label: "Antigravity",
+    url: "https://antigravity.google/",
+    scope: "AntigravityのGeminiの利用枠です。agyの /usage でも確認できます。",
+  },
+  genspark: {
+    label: "Genspark",
+    url: "https://www.genspark.ai/",
+    scope: "Gensparkのクレジット残高とプランを確認できます。",
+  },
 };

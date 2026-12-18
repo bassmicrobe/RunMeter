@@ -69,6 +69,14 @@ const providerCopy = {
     title: "Gemini APIを接続",
     summary: "Googleでログインして、利用状況を確認するCloudプロジェクトを選びます。",
   },
+  antigravity: {
+    title: "Gemini（Antigravity）を接続",
+    summary: "Antigravity CLIのGeminiの利用枠を読み取ります。ログイン情報はRunMeterに入力しません。",
+  },
+  genspark: {
+    title: "Gensparkを接続",
+    summary: "Genspark CLIから残りクレジットを読み取ります。メールアドレスや氏名は保存しません。",
+  },
 } satisfies Record<ProviderId, { title: string; summary: string }>;
 
 function getErrorMessage(error: unknown) {
@@ -210,6 +218,7 @@ export function ProviderConnectionDialog({
     setPreviousProviderStatus(provider.status);
     setLocalStatus(null);
   }
+  const [appTooOld, setAppTooOld] = useState(false);
   const [geminiStep, setGeminiStep] = useState<GeminiConnectionStep>("login");
   const [geminiProjects, setGeminiProjects] = useState<GeminiProject[]>([]);
   const [geminiProjectsTruncated, setGeminiProjectsTruncated] = useState(false);
@@ -325,8 +334,14 @@ export function ProviderConnectionDialog({
 
     let cancelled = false;
     void Promise.all([new RunMeterRelayClient().health(), readRelaySession()])
-      .then(async ([, session]) => {
+      .then(async ([health, session]) => {
         if (cancelled) return;
+        const unsupported = !health.providers.includes(provider.id);
+        setAppTooOld(unsupported);
+        if (unsupported) {
+          setRelayStep("ready");
+          return;
+        }
         if (!session) {
           setRelayStep("pairing");
           return;
@@ -809,7 +824,13 @@ export function ProviderConnectionDialog({
           </div>
         ) : null}
 
-        {relayStep === "ready" ? (
+        {relayStep === "ready" && appTooOld ? (
+          <InlineNotice>
+            お使いのアプリはまだ対応していません。RunMeterの新しい版を入れてください。
+          </InlineNotice>
+        ) : null}
+
+        {relayStep === "ready" && !appTooOld ? (
           <div className="space-y-4">
             <div className="flex items-center justify-between rounded-lg border border-border bg-secondary/40 px-3 py-2 text-xs">
               <span className="inline-flex items-center gap-2 text-muted-foreground">
@@ -860,6 +881,24 @@ export function ProviderConnectionDialog({
                     <RefreshCw className="size-4" aria-hidden="true" />
                   )}
                   Claude Codeを検出
+                </Button>
+              </div>
+            ) : null}
+
+            {!isConnected && (provider.id === "antigravity" || provider.id === "genspark") ? (
+              <div className="space-y-3">
+                <p className="text-xs leading-5 text-muted-foreground">
+                  {provider.id === "antigravity"
+                    ? "このPCのAntigravity CLI（agy）を使います。未ログインの場合は、ログインの手順を表示します。"
+                    : "このPCのGenspark CLI（gsk）を使います。未ログインの場合は、認証ページのリンクを表示します。"}
+                </p>
+                <Button className="w-full" disabled={isBusy} onClick={() => void connect({})}>
+                  {operation === "connect" ? (
+                    <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <RefreshCw className="size-4" aria-hidden="true" />
+                  )}
+                  {provider.name}を接続
                 </Button>
               </div>
             ) : null}

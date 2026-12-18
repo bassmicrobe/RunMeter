@@ -4,6 +4,8 @@ export const PROVIDER_IDS = [
   "codex",
   "claude",
   "gemini",
+  "antigravity",
+  "genspark",
 ] as const;
 
 export type ProviderId = (typeof PROVIDER_IDS)[number];
@@ -24,6 +26,8 @@ export interface ProviderUsageWindow {
   estimated: boolean;
   used?: number;
   limit?: number;
+  /** Amount left, for balances that have no percentage. */
+  remaining?: number;
   unit?: string;
 }
 

@@ -29,6 +29,8 @@ const connectionGuides = {
   codex: "Codexの公式ログインで接続",
   claude: "Claude Codeと連携",
   gemini: "Google OAuthでGemini APIを接続",
+  antigravity: "Antigravity CLIから取得",
+  genspark: "Genspark CLIから取得",
 } satisfies Record<ProviderId, string>;
 
 function availableWindows(provider: ProviderConnection) {
@@ -125,6 +127,18 @@ function SecondaryUsageWindow({
   );
 }
 
+/** Breaks a long name only before its parenthesised part. */
+function ProviderName({ name }: { name: string }) {
+  const at = name.indexOf("（");
+  if (at < 0) return name;
+  return (
+    <>
+      {name.slice(0, at)}
+      <span className="whitespace-nowrap">{name.slice(at)}</span>
+    </>
+  );
+}
+
 export function ProviderUsageOverview({
   providers,
   generatedAt,
@@ -181,6 +195,8 @@ export function ProviderUsageOverview({
           const primary = primaryWindow(provider);
           const percent = primary?.usedPercent ?? null;
           const remaining = percent === null ? null : Math.max(0, 100 - percent);
+          // Credit balances have no percentage, so show the amount left.
+          const balance = percent === null ? primary?.remaining : undefined;
           const secondary = availableWindows(provider).filter(
             (window) => window.id !== primary?.id,
           );
@@ -193,25 +209,27 @@ export function ProviderUsageOverview({
               className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-4 px-4 py-4 sm:px-5 xl:grid-cols-[150px_92px_minmax(240px,1fr)_210px_auto] xl:items-center xl:gap-x-5"
             >
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h3 className="truncate text-[15px] font-semibold text-foreground">
-                    {provider.name}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <h3 className="min-w-0 text-[15px] font-semibold leading-snug text-foreground">
+                    <ProviderName name={provider.name} />
                   </h3>
-                  <span
-                    className={cn(
-                      "size-1.5 shrink-0 rounded-full",
-                      provider.status === "connected"
-                        ? "bg-emerald-300"
-                        : provider.status === "degraded"
-                          ? "bg-amber-300"
-                          : "bg-muted-foreground/60",
-                    )}
-                    aria-hidden="true"
-                  />
-                  <span className="text-xs text-muted-foreground">
-                    {isStale && provider.status !== "disconnected"
-                      ? "前回取得"
-                      : statusLabels[provider.status]}
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span
+                      className={cn(
+                        "size-1.5 shrink-0 rounded-full",
+                        provider.status === "connected"
+                          ? "bg-emerald-300"
+                          : provider.status === "degraded"
+                            ? "bg-amber-300"
+                            : "bg-muted-foreground/60",
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span className="text-xs text-muted-foreground">
+                      {isStale && provider.status !== "disconnected"
+                        ? "前回取得"
+                        : statusLabels[provider.status]}
+                    </span>
                   </span>
                 </div>
                 <div className="mt-1.5 text-xs text-muted-foreground">
@@ -227,21 +245,32 @@ export function ProviderUsageOverview({
               </div>
 
               <div className="text-end xl:text-start">
-                <div className="text-xs text-muted-foreground">使用率</div>
-                <div className="mt-1 text-[30px] font-semibold leading-none tabular-nums tracking-[-0.04em] text-foreground">
-                  {percent === null ? "—" : `${percent.toFixed(0)}%`}
+                <div className="text-xs text-muted-foreground">
+                  {balance === undefined ? "使用率" : "残り"}
+                </div>
+                <div
+                  className={cn(
+                    "mt-1 font-semibold leading-none tabular-nums tracking-[-0.04em] text-foreground",
+                    balance === undefined ? "text-[30px]" : "text-[24px]",
+                  )}
+                >
+                  {balance !== undefined
+                    ? Math.floor(balance).toLocaleString("ja-JP")
+                    : percent === null ? "—" : `${percent.toFixed(0)}%`}
                 </div>
                 <div className="mt-1.5 text-xs text-muted-foreground">
-                  {remaining === null
-                    ? isDisconnected ? "接続後に表示" : "利用率は取得できません"
-                    : `残り ${remaining.toFixed(0)}%`}
+                  {balance !== undefined
+                    ? "クレジット"
+                    : remaining === null
+                      ? isDisconnected ? "接続後に表示" : "利用率は取得できません"
+                      : `残り ${remaining.toFixed(0)}%`}
                 </div>
               </div>
 
               <div className="col-span-2 min-w-0 xl:col-span-1">
                 {percent === null ? (
                   <div className="flex min-h-8 items-center rounded-md border border-dashed border-border px-3 text-xs text-muted-foreground">
-                    利用データはまだありません
+                    {balance === undefined ? "利用データはまだありません" : "割合の表示はありません"}
                   </div>
                 ) : (
                   <div

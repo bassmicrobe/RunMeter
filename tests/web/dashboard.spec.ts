@@ -138,7 +138,31 @@ test("elapsed resets and unavailable values are not presented as upcoming or dis
   await page.reload();
   await expect(page.getByText("リセット時刻を過ぎました・更新待ち", { exact: true })).toBeVisible();
   await expect(page.getByText("利用率は取得できません", { exact: true })).toBeVisible();
-  await expect(page.getByText("接続後に表示", { exact: true })).toHaveCount(0);
+  // Only the two services that are still disconnected invite a connection.
+  await expect(page.getByText("接続後に表示", { exact: true })).toHaveCount(4);
+});
+
+test("an older app still shows all four services, and a credit balance is shown as an amount", async ({ page }) => {
+  const value = snapshot();
+  value.providers = value.providers.slice(0, 2);
+  const balance = createDisconnectedDashboardSnapshot(now).providers[3];
+  Object.assign(balance, {
+    status: "connected", lastSyncAt: now.toISOString(), ingestion: "poll", primaryUsageWindowId: "genspark:credits",
+    usageWindows: [{ id: "genspark:credits", label: "残りクレジット", usedPercent: null, resetsAt: null,
+      source: "provider", estimated: false, remaining: 9234, unit: "credits" }],
+  });
+  let withBalance = false;
+  await page.route(`${relay}/**`, route => json(route, withBalance
+    ? { ...value, providers: [...value.providers, balance] }
+    : value));
+  await page.goto("/");
+  await seedSession(page);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Genspark", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Gemini（Antigravity）", exact: true })).toBeVisible();
+  withBalance = true;
+  await page.reload();
+  await expect(page.getByText("9,234", { exact: true })).toBeVisible();
 });
 
 test("unpairing cannot be undone by an older in-flight snapshot", async ({ page }) => {
