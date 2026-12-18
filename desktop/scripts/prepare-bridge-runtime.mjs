@@ -12,14 +12,14 @@ import {
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const NODE_VERSION = "24.22.1";
+const NODE_VERSION = "24.23.0";
 const NODE_LICENSE_SHA256 =
-  "5888dbb9a1d2b18f2c3e6c5f6af1b39de658372b402a0577b002777f14c62ace";
+  "0d3371e921ea91519c5fb046f169eb2fb3ac3a9cee53d06a7e87604425dc491b";
 // Official nodejs.org archives from SHASUMS256.txt. npm has no maintained
 // darwin-arm64 Node package, so macOS builds download the release directly.
 const DARWIN_ARCHIVE_SHA256 = {
-  arm64: "89c682593d76cd44233fa53b1563264e7de9cbb189cad169135c5b4fadfbc0a7",
-  x64: "d132557e7ee2b85af08b0c8c34338e65c6430f2238d01f727728ef42dc83b035",
+  arm64: "fceeebf57c1f4f18aa6aa92114e60e3a55fa8a31210fffac52a2886b24a957c6",
+  x64: "fea7684ed898b204119a840a8283e7062eb61c5a185c1965996d2ebfc36ef666",
 };
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const desktopDirectory = resolve(scriptDirectory, "..");
