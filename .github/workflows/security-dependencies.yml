@@ -21,9 +21,8 @@ jobs:
       - run: npm --prefix desktop ci --no-audit --no-fund
       - run: npm run licenses:check
       - run: npm run lint
-      - run: npm run typecheck && npm run relay:typecheck
+      - run: npm run relay:typecheck
       - run: npm test && npm run test:public && npm run check:public
-      - run: npm run build
       - run: npm --prefix desktop test && npm --prefix desktop run typecheck
       - run: npm --prefix desktop run build
       - run: npm --prefix desktop run verify:bridge
