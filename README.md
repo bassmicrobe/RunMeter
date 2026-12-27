@@ -49,7 +49,7 @@ RunMeter Local Relay
 
 ## 技術スタック
 
-- Next.js 16.4.2（App Router） / React 19.2.8 / TypeScript 7.0.2（CLI型検査。ESLint互換のためTypeScript 6互換APIも併用）
+- Next.js 16.5.3（App Router） / React 19.2.8 / TypeScript 7.0.2（CLI型検査。ESLint互換のためTypeScript 6互換APIも併用）
 - Tailwind CSS 4 / shadcn/ui / Recharts
 - Local Relay：Node.js 24以上、Node.js標準SQLite
 - Windows版：Electron 43.8.3 / Electron Forge / Squirrel.Windows
