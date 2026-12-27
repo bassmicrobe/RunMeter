@@ -48,7 +48,8 @@ const buildOnly = [];
 const missing = [];
 for (const [packagePath, metadata] of Object.entries(lock.packages)) {
   if (!packagePath || (metadata.dev === true && !distributedCssSources.has(packagePath)) || metadata.link) continue;
-  if (/^node_modules\/@next\/swc-/.test(packagePath)) {
+  // Native binaries the build or hosting machine installs for itself.
+  if (/^node_modules\/(?:@next\/swc-|@next\/safe-image-optimization-|@img\/sharp-)/.test(packagePath)) {
     buildOnly.push(`${packagePath}@${metadata.version}`);
     continue;
   }
@@ -149,6 +150,8 @@ const text = [
   "It does not cover independently packaged Electron/Chromium/Node runtimes or Desktop's bundled helpers.",
   "Those runtimes and helpers have separate notices shipped with the Windows distribution.",
   "The native @next/swc-* compiler packages are build-only and are excluded from this Web runtime notice inventory.",
+  "The platform-specific image processing binaries (@img/sharp-* and @next/safe-image-optimization-*) are installed by",
+  "the hosting or build machine from the npm registry; RunMeter does not redistribute them, so they are excluded too.",
   "@next/env and client-only use the MIT licenses of their Next.js and React parent projects; those published marker/environment packages omit standalone license files.",
   "Required package texts are read only from this checkout's node_modules; ancestor installations are never used.",
   "Optional runtime license texts are pinned to checksum-verified lockfile archives and included regardless of host installation choices.",

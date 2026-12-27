@@ -22,3 +22,9 @@ Desktopの依存監査には更新前からの開発ツール依存の指摘が�
 - ソース／検証用ビルドの更新です。署名済みSetupの公開と既存端末への適用は未完了で、自動更新もありません。Windowsで[署名・実機検証](../desktop/README.md)後、適切な配布先でSetupを更新する必要があります。Web UI配備だけではインストール済みElectronは更新されません。
 
 Windows の frozen install 検証で既存の node-fetch の optional peer encoding が lockfile に欠けていたため、encoding 0.1.14 と必要な iconv-lite 0.7.3 の lock エントリだけを補完しています。既存パッケージの追加更新や npm ci の回避は行いません。
+
+## 2026-12-27 Next.js セキュリティ更新
+
+- Next.js / eslint-config-next を 16.4.2 から 16.5.3 へ、sharp を 0.35.5 から 0.35.6 へ更新しました。16.4.5 と [16.5.2](https://github.com/vercel/next.js/releases/tag/v16.5.2) で直された脆弱性（重要度「高」5件を含む）への対応です。React は 19.2.8 のままです。
+- Next.js 16.5 系から `@next/safe-image-optimization` が依存に加わりました。機械ごとの画像処理バイナリ（`@img/sharp-*`・`@next/safe-image-optimization-*`）は、ビルド・配信する機械が自分で取得し、RunMeter は再配布しないため、サードパーティ表記の対象から外しました。
+- Web UI だけの更新です。Windows インストーラーの公開・署名は含みません。
